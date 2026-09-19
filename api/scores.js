@@ -1,7 +1,7 @@
 // Uses ESPN's public soccer API — no signup, no API key, no account needed.
 const SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard'
 const STANDINGS_URL = 'https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings'
-const WINDOW_DAYS = 60 // how far ahead to look for upcoming fixtures
+const WINDOW_DAYS = 14 // how far ahead to look for upcoming fixtures (ESPN rejects date ranges, so one request per day)
 
 function statValue(stats, name) {
   return stats.find((s) => s.name === name)?.value ?? 0
@@ -14,22 +14,28 @@ function formatDate(date) {
 export default async function handler(req, res) {
   try {
     const today = new Date()
-    const future = new Date(today.getTime() + WINDOW_DAYS * 24 * 60 * 60 * 1000)
-    const dates = `${formatDate(today)}-${formatDate(future)}`
 
-    const [scoreboardRes, standingsRes] = await Promise.all([
-      fetch(`${SCOREBOARD_URL}?dates=${dates}`),
+    const days = Array.from({ length: WINDOW_DAYS + 1 }, (_, i) =>
+      formatDate(new Date(today.getTime() + i * 24 * 60 * 60 * 1000))
+    )
+
+    const [standingsRes, ...dayResults] = await Promise.all([
       fetch(STANDINGS_URL),
+      ...days.map((d) =>
+        fetch(`${SCOREBOARD_URL}?dates=${d}`)
+          .then((r) => (r.ok ? r.json() : { events: [] }))
+          .catch(() => ({ events: [] }))
+      ),
     ])
 
-    if (!scoreboardRes.ok || !standingsRes.ok) {
+    if (!standingsRes.ok) {
       throw new Error('Upstream ESPN request failed')
     }
 
-    const scoreboardData = await scoreboardRes.json()
     const standingsData = await standingsRes.json()
+    const events = [...new Map(dayResults.flatMap((d) => d.events || []).map((e) => [e.id, e])).values()]
 
-    const matches = (scoreboardData.events || [])
+    const matches = events
       .map((event) => {
         const comp = event.competitions[0]
         const home = comp.competitors.find((c) => c.homeAway === 'home')
