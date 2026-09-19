@@ -66,7 +66,13 @@ function StandingsTable({ standings }) {
 
 export default function App() {
   const [news, setNews] = useState({ loading: true, items: [], error: null })
-  const [scores, setScores] = useState({ loading: true, matches: [], standings: [] })
+  const [scores, setScores] = useState({
+    loading: true,
+    matches: [],
+    standings: [],
+    matchesError: false,
+    standingsError: false,
+  })
   const [live, setLive] = useState({ loading: true, live: false, videoId: null })
 
   useEffect(() => {
@@ -84,9 +90,16 @@ export default function App() {
       fetch('/api/scores')
         .then((r) => r.json())
         .then((data) =>
-          setScores({ loading: false, matches: data.matches || [], standings: data.standings || [] })
+          setScores((prev) => ({
+            loading: false,
+            // Keep the last good data if a refresh fails, and flag the error.
+            matches: data.matchesError ? prev.matches : data.matches || [],
+            standings: data.standingsError ? prev.standings : data.standings || [],
+            matchesError: !!data.matchesError || !!data.error,
+            standingsError: !!data.standingsError || !!data.error,
+          }))
         )
-        .catch(() => setScores((prev) => ({ ...prev, loading: false })))
+        .catch(() => setScores((prev) => ({ ...prev, loading: false, matchesError: true, standingsError: true })))
 
     loadScores()
     // Matches the /api/scores response's own s-maxage=60 cache window, so this
@@ -158,7 +171,10 @@ export default function App() {
         <section className="panel matches-panel">
           <h2>Premier League Matches</h2>
           {scores.loading && <p className="hint-text">Loading matches…</p>}
-          {!scores.loading && scores.matches.length === 0 && (
+          {!scores.loading && scores.matchesError && (
+            <p className="hint-text">Couldn't load matches — retrying shortly.</p>
+          )}
+          {!scores.loading && !scores.matchesError && scores.matches.length === 0 && (
             <p className="hint-text">No matches found right now.</p>
           )}
           {scores.matches.map((m) => (
@@ -169,6 +185,9 @@ export default function App() {
         <section className="panel table-panel">
           <h2>Premier League Table</h2>
           {scores.loading && <p className="hint-text">Loading table…</p>}
+          {!scores.loading && scores.standingsError && scores.standings.length === 0 && (
+            <p className="hint-text">Couldn't load the table — retrying shortly.</p>
+          )}
           {!scores.loading && scores.standings.length > 0 && (
             <StandingsTable standings={scores.standings} />
           )}
