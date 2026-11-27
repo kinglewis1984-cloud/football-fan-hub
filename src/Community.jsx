@@ -169,7 +169,7 @@ function AdminReports({ onClose }) {
   )
 }
 
-export default function Community({ teams }) {
+export default function Community({ league, teams }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [blockedIds, setBlockedIds] = useState(new Set())
@@ -178,6 +178,11 @@ export default function Community({ teams }) {
   const [profileCache, setProfileCache] = useState({})
   const [draft, setDraft] = useState('')
   const [showAdmin, setShowAdmin] = useState(false)
+
+  // Switching league closes the open room: it belongs to the old league's list.
+  useEffect(() => {
+    setRoom(null)
+  }, [league.code])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -302,7 +307,7 @@ export default function Community({ teams }) {
       <div className="community-body">
         <div className="room-list">
           {teams.map((team) => {
-            const slug = slugify(team)
+            const slug = league.roomPrefix ? `${league.roomPrefix}-${slugify(team)}` : slugify(team)
             return (
               <button
                 key={slug}
@@ -316,7 +321,7 @@ export default function Community({ teams }) {
         </div>
 
         <div className="room-chat">
-          {!room && <p className="hint-text">Pick a team to join its chat room.</p>}
+          {!room && <p className="hint-text">Pick a {league.name} team to join its chat room.</p>}
           {room && (
             <>
               <div className="message-list">

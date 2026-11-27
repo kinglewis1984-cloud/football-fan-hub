@@ -691,3 +691,47 @@ body {
 .site-footer a:hover {
   text-decoration: underline;
 }
+
+/* League picker */
+.league-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.league-btn {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  background: #11261a;
+  border: 1px solid #234b32;
+  color: #a8bdb0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.league-btn:hover {
+  background: #1a3524;
+}
+
+.league-btn.active {
+  background: #1e5c37;
+  border-color: #2c7a49;
+  color: #fff;
+}
+
+.league-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.league-country {
+  font-size: 11px;
+  opacity: 0.75;
+}

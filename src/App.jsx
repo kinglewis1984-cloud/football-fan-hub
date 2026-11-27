@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Community from './Community'
+import { LEAGUES } from './leagues'
 import './App.css'
 
 function stripHtml(html) {
@@ -64,7 +65,14 @@ function StandingsTable({ standings }) {
   )
 }
 
+function initialLeague() {
+  const saved = typeof localStorage !== 'undefined' && localStorage.getItem('ffc-league')
+  return LEAGUES.some((l) => l.code === saved) ? saved : LEAGUES[0].code
+}
+
 export default function App() {
+  const [leagueCode, setLeagueCode] = useState(initialLeague)
+  const league = LEAGUES.find((l) => l.code === leagueCode)
   const [news, setNews] = useState({ loading: true, items: [], error: null })
   const [scores, setScores] = useState({
     loading: true,
@@ -86,10 +94,19 @@ export default function App() {
       .then((data) => setLive({ loading: false, live: data.live, videoId: data.videoId || null }))
       .catch(() => setLive({ loading: false, live: false, videoId: null }))
 
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem('ffc-league', leagueCode)
+    // Clear the previous league's data so its teams never show under the new league's name.
+    setScores({ loading: true, matches: [], standings: [], matchesError: false, standingsError: false })
+    let active = true
+
     const loadScores = () =>
-      fetch('/api/scores')
+      fetch(`/api/scores?league=${encodeURIComponent(leagueCode)}`)
         .then((r) => r.json())
-        .then((data) =>
+        .then((data) => {
+          if (!active) return
           setScores((prev) => ({
             loading: false,
             // Keep the last good data if a refresh fails, and flag the error.
@@ -98,15 +115,20 @@ export default function App() {
             matchesError: !!data.matchesError || !!data.error,
             standingsError: !!data.standingsError || !!data.error,
           }))
-        )
-        .catch(() => setScores((prev) => ({ ...prev, loading: false, matchesError: true, standingsError: true })))
+        })
+        .catch(() => {
+          if (active) setScores((prev) => ({ ...prev, loading: false, matchesError: true, standingsError: true }))
+        })
 
     loadScores()
     // Matches the /api/scores response's own s-maxage=60 cache window, so this
     // never asks the upstream ESPN API for anything fresher than it can give.
     const id = setInterval(loadScores, 60000)
-    return () => clearInterval(id)
-  }, [])
+    return () => {
+      active = false
+      clearInterval(id)
+    }
+  }, [leagueCode])
 
   return (
     <div className="app-root">
@@ -168,8 +190,22 @@ export default function App() {
       )}
 
       <main className="layout">
+        <nav className="league-bar" aria-label="Choose a league">
+          {LEAGUES.map((l) => (
+            <button
+              key={l.code}
+              className={'league-btn' + (l.code === leagueCode ? ' active' : '')}
+              onClick={() => setLeagueCode(l.code)}
+              aria-pressed={l.code === leagueCode}
+            >
+              <span className="league-name">{l.name}</span>
+              <span className="league-country">{l.short}</span>
+            </button>
+          ))}
+        </nav>
+
         <section className="panel matches-panel">
-          <h2>Premier League Matches</h2>
+          <h2>{league.name} Matches</h2>
           {scores.loading && <p className="hint-text">Loading matches…</p>}
           {!scores.loading && scores.matchesError && (
             <p className="hint-text">Couldn't load matches — retrying shortly.</p>
@@ -183,7 +219,7 @@ export default function App() {
         </section>
 
         <section className="panel table-panel">
-          <h2>Premier League Table</h2>
+          <h2>{league.name} Table</h2>
           {scores.loading && <p className="hint-text">Loading table…</p>}
           {!scores.loading && scores.standingsError && scores.standings.length === 0 && (
             <p className="hint-text">Couldn't load the table — retrying shortly.</p>
@@ -193,7 +229,7 @@ export default function App() {
           )}
         </section>
 
-        <Community teams={scores.standings.map((row) => row.team)} />
+        <Community league={league} teams={scores.standings.map((row) => row.team)} />
 
         <section className="panel news-panel">
           <h2>Latest News</h2>

@@ -1,6 +1,8 @@
 // Uses ESPN's public soccer API — no signup, no API key, no account needed.
-const SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard'
-const STANDINGS_URL = 'https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings'
+// Top divisions only. Keep in sync with src/leagues.js.
+const LEAGUES = ['eng.1', 'ger.1', 'esp.1', 'sco.1', 'ita.1', 'por.1', 'ned.1', 'fra.1']
+const scoreboardUrl = (league) => `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard`
+const standingsUrl = (league) => `https://site.api.espn.com/apis/v2/sports/soccer/${league}/standings`
 const WINDOW_DAYS = 14 // how far ahead to look for upcoming fixtures (ESPN rejects date ranges, so one request per day)
 
 function statValue(stats, name) {
@@ -11,7 +13,7 @@ function formatDate(date) {
   return date.toISOString().slice(0, 10).replace(/-/g, '')
 }
 
-async function getMatches() {
+async function getMatches(league) {
   const today = new Date()
   const days = Array.from({ length: WINDOW_DAYS + 1 }, (_, i) =>
     formatDate(new Date(today.getTime() + i * 24 * 60 * 60 * 1000))
@@ -20,7 +22,7 @@ async function getMatches() {
   // One failed day is tolerated; only fail if every day failed.
   const dayResults = await Promise.all(
     days.map((d) =>
-      fetch(`${SCOREBOARD_URL}?dates=${d}`)
+      fetch(`${scoreboardUrl(league)}?dates=${d}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null)
     )
@@ -53,24 +55,29 @@ async function getMatches() {
     .sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate))
 }
 
-async function getStandings() {
-  const res = await fetch(STANDINGS_URL)
+async function getStandings(league) {
+  const res = await fetch(standingsUrl(league))
   if (!res.ok) throw new Error('Standings unavailable')
   const standingsData = await res.json()
 
-  const entries = standingsData.children?.[0]?.standings?.entries || []
-  return entries
-    .map((entry) => ({
-      team: entry.team.shortDisplayName || entry.team.displayName,
-      played: statValue(entry.stats, 'gamesPlayed'),
-      won: statValue(entry.stats, 'wins'),
-      draw: statValue(entry.stats, 'ties'),
-      lost: statValue(entry.stats, 'losses'),
-      points: statValue(entry.stats, 'points'),
-      goalDifference: statValue(entry.stats, 'pointDifferential'),
-    }))
-    .sort(
-      (a, b) => b.points - a.points || b.goalDifference - a.goalDifference || a.team.localeCompare(b.team)
+  // Usually one group. The Scottish Premiership splits into two groups late in
+  // the season, so sort within each group and keep the groups in ESPN's order.
+  const groups = standingsData.children || []
+  return groups
+    .flatMap((group) =>
+      (group.standings?.entries || [])
+        .map((entry) => ({
+          team: entry.team.shortDisplayName || entry.team.displayName,
+          played: statValue(entry.stats, 'gamesPlayed'),
+          won: statValue(entry.stats, 'wins'),
+          draw: statValue(entry.stats, 'ties'),
+          lost: statValue(entry.stats, 'losses'),
+          points: statValue(entry.stats, 'points'),
+          goalDifference: statValue(entry.stats, 'pointDifferential'),
+        }))
+        .sort(
+          (a, b) => b.points - a.points || b.goalDifference - a.goalDifference || a.team.localeCompare(b.team)
+        )
     )
     .map((row, index) => ({ ...row, position: index + 1 }))
 }
@@ -78,7 +85,8 @@ async function getStandings() {
 // Matches and standings load independently, so one ESPN endpoint breaking
 // doesn't blank the other panel. The client shows an error for whichever failed.
 export default async function handler(req, res) {
-  const [matchesResult, standingsResult] = await Promise.allSettled([getMatches(), getStandings()])
+  const league = LEAGUES.includes(req.query?.league) ? req.query.league : 'eng.1'
+  const [matchesResult, standingsResult] = await Promise.allSettled([getMatches(league), getStandings(league)])
 
   if (matchesResult.status === 'rejected' && standingsResult.status === 'rejected') {
     return res.status(500).json({ configured: true, error: 'Failed to fetch scores/standings' })
@@ -87,6 +95,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120')
   res.status(200).json({
     configured: true,
+    league,
     matches: matchesResult.status === 'fulfilled' ? matchesResult.value : [],
     standings: standingsResult.status === 'fulfilled' ? standingsResult.value : [],
     matchesError: matchesResult.status === 'rejected',

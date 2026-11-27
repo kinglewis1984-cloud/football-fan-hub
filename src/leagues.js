@@ -1,0 +1,13 @@
+// Top divisions shown on the site. `code` is ESPN's league id (also listed in api/scores.js).
+// `roomPrefix` keeps chat room names unique across leagues. The Premier League has none,
+// so its existing rooms (and their message history) keep their old names.
+export const LEAGUES = [
+  { code: 'eng.1', name: 'Premier League', short: 'England', roomPrefix: '' },
+  { code: 'esp.1', name: 'La Liga', short: 'Spain', roomPrefix: 'laliga' },
+  { code: 'ger.1', name: 'Bundesliga', short: 'Germany', roomPrefix: 'bundesliga' },
+  { code: 'ita.1', name: 'Serie A', short: 'Italy', roomPrefix: 'seriea' },
+  { code: 'fra.1', name: 'Ligue 1', short: 'France', roomPrefix: 'ligue1' },
+  { code: 'por.1', name: 'Primeira Liga', short: 'Portugal', roomPrefix: 'primeira' },
+  { code: 'ned.1', name: 'Eredivisie', short: 'Netherlands', roomPrefix: 'eredivisie' },
+  { code: 'sco.1', name: 'Scottish Premiership', short: 'Scotland', roomPrefix: 'spfl' },
+]
