@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Community from './Community'
-import { LEAGUES } from './leagues'
+import { LEAGUES, DEFAULT_LEAGUE } from './leagues'
 import './App.css'
 
 function stripHtml(html) {
@@ -67,7 +67,7 @@ function StandingsTable({ standings }) {
 
 function initialLeague() {
   const saved = typeof localStorage !== 'undefined' && localStorage.getItem('ffc-league')
-  return LEAGUES.some((l) => l.code === saved) ? saved : LEAGUES[0].code
+  return LEAGUES.some((l) => l.code === saved) ? saved : DEFAULT_LEAGUE
 }
 
 export default function App() {
