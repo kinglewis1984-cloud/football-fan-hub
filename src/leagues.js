@@ -10,4 +10,6 @@ export const LEAGUES = [
   { code: 'por.1', name: 'Primeira Liga', short: 'Portugal', roomPrefix: 'primeira' },
   { code: 'ned.1', name: 'Eredivisie', short: 'Netherlands', roomPrefix: 'eredivisie' },
   { code: 'sco.1', name: 'Scottish Premiership', short: 'Scotland', roomPrefix: 'spfl' },
+  // Its teams already have rooms in their own league, so it gets one shared room instead.
+  { code: 'uefa.champions', name: 'Champions League', short: 'Europe', singleRoom: 'champions-league' },
 ]

@@ -306,8 +306,12 @@ export default function Community({ league, teams }) {
       ) : (
       <div className="community-body">
         <div className="room-list">
-          {teams.map((team) => {
-            const slug = league.roomPrefix ? `${league.roomPrefix}-${slugify(team)}` : slugify(team)
+          {(league.singleRoom ? [league.name] : teams).map((team) => {
+            const slug = league.singleRoom
+              ? league.singleRoom
+              : league.roomPrefix
+                ? `${league.roomPrefix}-${slugify(team)}`
+                : slugify(team)
             return (
               <button
                 key={slug}
@@ -321,7 +325,11 @@ export default function Community({ league, teams }) {
         </div>
 
         <div className="room-chat">
-          {!room && <p className="hint-text">Pick a {league.name} team to join its chat room.</p>}
+          {!room && <p className="hint-text">
+              {league.singleRoom
+                ? `Open the ${league.name} room to chat.`
+                : `Pick a ${league.name} team to join its chat room.`}
+            </p>}
           {room && (
             <>
               <div className="message-list">

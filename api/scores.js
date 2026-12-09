@@ -1,6 +1,6 @@
 // Uses ESPN's public soccer API — no signup, no API key, no account needed.
-// Top divisions only. Keep in sync with src/leagues.js.
-const LEAGUES = ['eng.1', 'ger.1', 'esp.1', 'sco.1', 'ita.1', 'por.1', 'ned.1', 'fra.1']
+// Top divisions plus the Champions League. Keep in sync with src/leagues.js.
+const LEAGUES = ['eng.1', 'ger.1', 'esp.1', 'sco.1', 'ita.1', 'por.1', 'ned.1', 'fra.1', 'uefa.champions']
 const scoreboardUrl = (league) => `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard`
 const standingsUrl = (league) => `https://site.api.espn.com/apis/v2/sports/soccer/${league}/standings`
 const WINDOW_DAYS = 14 // how far ahead to look for upcoming fixtures (ESPN rejects date ranges, so one request per day)
